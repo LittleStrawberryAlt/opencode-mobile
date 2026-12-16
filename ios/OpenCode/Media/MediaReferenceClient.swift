@@ -411,18 +411,13 @@ actor MediaReferenceLoader: CoalescedLoaderActor {
     return total
   }
 
-  @concurrent
-  static func liveFetch(
-    server: OpenCodeServer,
-    hash: String
-  ) async throws(OpenCodeClientError) -> FetchResponse {
+  nonisolated static let liveFetch: Fetch = { server, hash in
     try await liveRequest(server: server, hash: hash, conditional: false)
   }
 
   /// Sends the hash as `If-None-Match`: the server's ETag is the hash, so a
   /// blob it still has answers 304 with no body.
-  @concurrent
-  static func liveProbe(server: OpenCodeServer, hash: String) async throws(OpenCodeClientError) {
+  nonisolated static let liveProbe: Probe = { server, hash in
     _ = try await liveRequest(server: server, hash: hash, conditional: true)
   }
 
