@@ -28,11 +28,11 @@ jobs:
 
       - name: Select Xcode 26.5
         run: |
-          # Xcode 26.3's Swift 6.2.4 crashes inferring default isolation for
-          # static liveValue/dependency initializers; 26.2 is Swift 6.2.3,
-          # the toolchain this code compiles with. Fall back to the default.
-          if [ -d "/Applications/Xcode_26.2.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_26.2.app
+          # Xcode 26.2/26.3 (Swift 6.2.3/6.2.4) crash inferring default
+          # isolation for static liveValue initializers; 26.1.1 is Swift
+          # 6.2.1, the toolchain this code compiles with. Fall back to default.
+          if [ -d "/Applications/Xcode_26.1.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.1.1.app
           fi
 
       - name: Print the toolchain

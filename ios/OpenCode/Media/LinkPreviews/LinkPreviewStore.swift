@@ -143,6 +143,13 @@ nonisolated struct DeferredRetries<Payload> {
   let limit: Int
   let retryLimit: Int
   private var entries: [String: Entry] = [:]
+
+  /// The implicit memberwise initializer would be private (private stored
+  /// properties), so LinkPreviewStore's same-file calls need this explicit one.
+  init(limit: Int, retryLimit: Int) {
+    self.limit = limit
+    self.retryLimit = retryLimit
+  }
   private var order: [String] = []
   private var retries: [String: Int] = [:]
 
