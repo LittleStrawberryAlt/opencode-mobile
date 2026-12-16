@@ -818,7 +818,7 @@ private actor ShareRecognizerSession: ShareDictationSpeech {
     return nil
   }
 
-  private static func matchLocale(of candidate: Locale, in supported: [Locale]) -> Locale? {
+  private static func matchLocale(of candidate: Locale, in supported: Set<Locale>) -> Locale? {
     if let exact = supported.first(where: { $0.identifier(.bcp47) == candidate.identifier(.bcp47) }) {
       return exact
     }
