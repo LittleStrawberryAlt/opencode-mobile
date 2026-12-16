@@ -96,6 +96,12 @@ struct DotScopeMetalView<Renderer: DotScopeMetalRenderer & MTKViewDelegate, Stat
 
     init(renderer: Renderer?) { self.renderer = renderer }
 
+    /// Xcode 26.6's Swift 6.3.3 crashes in the EarlyPerfInliner pass while
+    /// optimizing this generic deinit (compiler bug, not a code issue);
+    /// building the deinit unoptimized avoids the pass.
+    @_optimize(none)
+    deinit {}
+
     func prepare() -> Bool {
       guard let renderer else { return false }
       renderer.isDark = isDark
