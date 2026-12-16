@@ -59,8 +59,7 @@ nonisolated extension MediaReferenceClient: DependencyKey {
     probe: (@escaping MediaReferenceLoader.Probe)? = nil,
     notificationCenter: NotificationCenter = .default
   ) -> Self {
-    // The live fetch/probe references stay out of the default arguments: the
-    // Swift 6.2.4 type-checker crashes inferring their default isolation.
+    // Live fetch/probe references stay out of defaults: Swift 6.2.4 crashes inferring their isolation.
     Self(loader: MediaReferenceLoader(
       directory: directory, maxDiskBytes: maxDiskBytes, fetch: fetch ?? MediaReferenceLoader.liveFetch, probe: probe ?? MediaReferenceLoader.liveProbe, notificationCenter: notificationCenter
     ))
