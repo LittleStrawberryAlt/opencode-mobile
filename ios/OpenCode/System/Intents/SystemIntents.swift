@@ -139,7 +139,7 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
   /// mid-perform: open it through the app's own URL scheme instead — the
   /// posted action waits for the first listener and routes like a tap.
   private func openApp() async throws {
-    let openURL = Dependency(key: \.openURL).wrappedValue
+    let openURL = Dependency(key: \DependencyValues.openURL).wrappedValue
     if #available(iOS 26.0, *) {
       try await continueInForeground(alwaysConfirm: false)
     } else {
