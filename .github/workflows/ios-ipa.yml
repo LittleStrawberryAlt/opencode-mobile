@@ -1,0 +1,62 @@
+# Builds an unsigned IPA of the iOS app: scheme OpenCode, deployment target iOS 18, archived with
+# code signing disabled (install it via AltStore/Sideloadly, or sign the archive later). The
+# project is materialized by ios/scripts/ensure-project.sh, which runs the vendored keel generator
+# from Vendor/Keel to produce the gitignored OpenCode.xcodeproj — no global installs needed.
+# Nothing here holds a secret or an OIDC token.
+name: iOS IPA
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Print the toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+
+      - name: Materialize the project
+        working-directory: ios
+        run: ./scripts/ensure-project.sh
+
+      - name: Resolve packages
+        working-directory: ios
+        run: xcodebuild -resolvePackageDependencies -project OpenCode.xcodeproj -scheme OpenCode
+
+      - name: Archive unsigned
+        working-directory: ios
+        run: |
+          xcodebuild archive -project OpenCode.xcodeproj -scheme OpenCode -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/OpenCode.xcarchive \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Package the IPA
+        working-directory: ios
+        run: |
+          mkdir -p build/Payload
+          cp -R build/OpenCode.xcarchive/Products/Applications/OpenCode.app build/Payload/
+          cd build && zip -qry OpenCode-unsigned.ipa Payload && cd ..
+          ls -lh OpenCode-unsigned.ipa
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: OpenCode-unsigned-ipa
+          path: ios/build/OpenCode-unsigned.ipa
+          retention-days: 14

@@ -1,0 +1,62 @@
+# Checks every pull request and push to dev. A changes job decides whether the relay needs
+# checking, so an iOS-only change doesn't run it. Nothing here holds a secret or an OIDC token.
+# Releases are ios-release.yml (Xcode Cloud) and ios-ipa.yml (unsigned IPA).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      relay: ${{ steps.diff.outputs.relay }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A manual run, a new branch or an unknown base checks everything.
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=all
+          else
+            files=$(git diff --name-only "$BASE" HEAD)
+          fi
+          has() { [ "$files" = all ] || grep -qE "$1" <<< "$files"; }
+          if has '^(relay/|\.github/workflows/ci\.yml)'; then echo relay=true >> "$GITHUB_OUTPUT"; fi
+
+  relay:
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run deploy:dry-run
