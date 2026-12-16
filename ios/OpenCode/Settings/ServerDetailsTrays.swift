@@ -33,9 +33,15 @@ private struct CloseButton: ToolbarContent {
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
-      Button(role: .close) { dismiss() }
+      Button("Close", systemImage: "xmark", role: closeRole) { dismiss() }
         .accessibilityIdentifier("server-details-tray-close")
     }
+  }
+
+  /// `ButtonRole.close` is iOS 26+; below, Close carries no role (it's not destructive).
+  private var closeRole: ButtonRole? {
+    guard #available(iOS 26.0, *) else { return nil }
+    return .close
   }
 }
 

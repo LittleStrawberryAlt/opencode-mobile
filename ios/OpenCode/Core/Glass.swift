@@ -8,11 +8,24 @@ nonisolated enum GlassGeometry {
   }
 }
 
+/// Our own stand-ins for the iOS 26-only Liquid Glass types: call sites keep
+/// their names and the SDK types stay inside the availability branches, so
+/// every signature compiles against the iOS 18 floor.
+nonisolated enum OpenCodeGlassStyle: Equatable, Sendable { case regular, clear, identity }
+nonisolated enum OpenCodeGlassTransition: Equatable, Sendable { case materialize, matchedGeometry }
+nonisolated enum OpenCodeScrollEdgeStyle: Equatable, Sendable { case hard, soft }
+
 extension View {
-  /// Liquid Glass, optionally tinted or interactive.
+  /// Liquid Glass, optionally tinted or interactive. The tint is iOS 26+;
+  /// below, the closest system material.
+  @ViewBuilder
   func openCodeGlass<S: Shape>(in shape: S, interactive: Bool = false, tint: Color? = nil) -> some View {
-    let glass = tint.map { Glass.regular.tint($0) } ?? .regular
-    return openCodeGlassEffect(interactive ? glass.interactive() : glass, in: shape)
+    if #available(iOS 26.0, *) {
+      let glass = tint.map { Glass.regular.tint($0) } ?? .regular
+      glassEffect(interactive ? glass.interactive() : glass, in: shape)
+    } else {
+      openCodeGlassEffect(.regular, in: shape)
+    }
   }
 
   /// Native prominent glass. Keeping this here prevents custom blue rectangles
@@ -33,20 +46,29 @@ extension View {
 //
 // The app builds against the iOS 26 SDK but runs back to iOS 18.0, so every
 // iOS 26-only Liquid Glass API is called through one of the helpers below:
-// iOS 26+ forwards to the real API; iOS 18 falls back to the closest system
-// material or no-ops. Never call `glassEffect`, `GlassEffectContainer`,
-// `glassEffectID`, `glassEffectUnion`, `glassEffectTransition`,
-// `buttonStyle(.glass)` or the scroll edge effect modifiers directly — only
-// this file may, so the iOS 18 floor is checkable in one place.
+// iOS 26+ maps our stand-in values onto the real API; iOS 18 falls back to
+// the closest system material or no-ops. Never call `glassEffect`,
+// `GlassEffectContainer`, `glassEffectID`, `glassEffectUnion`,
+// `glassEffectTransition`, `buttonStyle(.glass)` or the scroll edge effect
+// modifiers directly, and never hand the SDK's glass value, transition or
+// scroll edge style types across a signature — the stand-in enums above and
+// the `#available` branches in this file are the only places the SDK types
+// may appear, so the iOS 18 floor is checkable in one place.
 
 extension View {
   /// Liquid Glass in a shape: the real effect on iOS 26+, the closest system
-  /// material below. `.identity` keeps drawing nothing (Reduce Transparency).
+  /// material below. `.identity` keeps drawing nothing (Reduce Transparency);
+  /// interactivity is iOS 26+.
   @ViewBuilder
-  func openCodeGlassEffect(_ glass: Glass = .regular, in shape: some Shape) -> some View {
+  func openCodeGlassEffect(_ style: OpenCodeGlassStyle = .regular, in shape: some Shape, interactive: Bool = false) -> some View {
     if #available(iOS 26.0, *) {
-      glassEffect(glass, in: shape)
-    } else if glass == .identity {
+      let glass: Glass = switch style {
+      case .regular: .regular
+      case .clear: .clear
+      case .identity: .identity
+      }
+      glassEffect(interactive ? glass.interactive() : glass, in: shape)
+    } else if style == .identity {
       self
     } else {
       background(.ultraThinMaterial, in: shape)
@@ -76,9 +98,13 @@ extension View {
 
   /// How a glass shape appears and leaves. iOS 26+; below, a no-op.
   @ViewBuilder
-  func openCodeGlassEffectTransition(_ transition: GlassEffectTransition) -> some View {
+  func openCodeGlassEffectTransition(_ transition: OpenCodeGlassTransition) -> some View {
     if #available(iOS 26.0, *) {
-      glassEffectTransition(transition)
+      let mapped: GlassEffectTransition = switch transition {
+      case .materialize: .materialize
+      case .matchedGeometry: .matchedGeometry
+      }
+      glassEffectTransition(mapped)
     } else {
       self
     }
@@ -109,9 +135,14 @@ extension View {
 
   /// Scroll edge effects: `.hard`, `.soft` or nil on iOS 26+; below, a no-op.
   @ViewBuilder
-  func openCodeScrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View {
+  func openCodeScrollEdgeEffectStyle(_ style: OpenCodeScrollEdgeStyle?, for edges: Edge.Set) -> some View {
     if #available(iOS 26.0, *) {
-      scrollEdgeEffectStyle(style, for: edges)
+      let mapped: ScrollEdgeEffectStyle? = switch style {
+      case .hard: .hard
+      case .soft: .soft
+      case nil: nil
+      }
+      scrollEdgeEffectStyle(mapped, for: edges)
     } else {
       self
     }

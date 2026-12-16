@@ -802,10 +802,16 @@ private struct ShareSessionSearch: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", systemImage: "xmark", role: .close, action: onClose)
+          Button("Close", systemImage: "xmark", role: closeRole, action: onClose)
         }
       }
     }
+  }
+
+  /// `ButtonRole.close` is iOS 26+; below, Close carries no role (it's not destructive).
+  private var closeRole: ButtonRole? {
+    guard #available(iOS 26.0, *) else { return nil }
+    return .close
   }
 
   @ViewBuilder

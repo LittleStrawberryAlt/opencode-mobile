@@ -50,6 +50,7 @@ extension SessionFeatureTests {
 
   @Test(arguments: ["off", "text", "audio"])
   func voicePromptSendsOnlyTheRecordingAndTypedContext(mode: String) async throws {
+    guard #available(iOS 26.0, *) else { return }
     let session = testSession()
     var state = makeState(session: session, draft: "Listen:")
     let model = OpenCodeModel(modelID: "voice", providerID: "example", name: "Voice", inputs: mode == "text" ? [] : ["audio"])
@@ -202,28 +203,33 @@ extension SessionFeatureTests {
         releaseSession: { _, _ in },
         loadModel: {
           await self.modelLoaded.wait()
-          return DictationModel(
-            start: { input, format in
-              self.modelsStarted.withValue { $0 += 1 }
-              let (audio, builder) = AsyncStream<AnalyzerInput>.makeStream()
-              input.connect(converter: BufferConverter(from: format, to: self.analyzerFormat), builder: builder)
-              let (results, continuation) = AsyncThrowingStream<DictationResult, Error>.makeStream()
-              Task {
-                for await item in audio {
-                  let buffer = item.buffer
-                  guard buffer.frameLength > 0 else { continue }
-                  let value = withExtendedLifetime(buffer) {
-                    buffer.int16ChannelData?[0][Int(buffer.frameLength) - 1]
+          if #available(iOS 26.0, *) {
+            return DictationModel(
+              start: { input, format in
+                self.modelsStarted.withValue { $0 += 1 }
+                let (audio, builder) = AsyncStream<AnalyzerInput>.makeStream()
+                input.connect(converter: BufferConverter(from: format, to: self.analyzerFormat), builder: builder)
+                let (results, continuation) = AsyncThrowingStream<DictationResult, Error>.makeStream()
+                Task {
+                  for await item in audio {
+                    let buffer = item.buffer
+                    guard buffer.frameLength > 0 else { continue }
+                    let value = withExtendedLifetime(buffer) {
+                      buffer.int16ChannelData?[0][Int(buffer.frameLength) - 1]
+                    }
+                    if let value { self.heard.withValue { $0.append(value) } }
                   }
-                  if let value { self.heard.withValue { $0.append(value) } }
+                  continuation.finish()
                 }
-                continuation.finish()
-              }
-              return results
-            },
-            finish: {},
-            cancel: {}
-          )
+                return results
+              },
+              finish: {},
+              cancel: {}
+            )
+          }
+          // Below 26 the audio-through-model tests are gated off; this
+          // stand-in keeps the capture and ordering tests running.
+          return DictationModel(start: { _, _ in .finished() }, finish: {}, cancel: {})
         }
       ))
       return DictationClient(
@@ -276,6 +282,7 @@ extension SessionFeatureTests {
   /// order, once it's ready; letting go then finalizes them.
   @Test
   func audioHeardBeforeTheModelIsReadyReachesIt() async {
+    guard #available(iOS 26.0, *) else { return }
     let mic = PressMic()
     let store = TestStore(initialState: makeState()) { SessionFeature() } withDependencies: {
       $0.dictation = mic.client

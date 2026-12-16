@@ -217,7 +217,7 @@ private struct PanelStage: View {
       Image(systemName: "plus")
         .font(.title3.weight(.medium))
         .frame(width: 48, height: 48)
-        .openCodeGlassEffect(.regular.interactive(), in: .circle)
+        .openCodeGlassEffect(.regular, in: .circle, interactive: true)
         .openCodeGlassEffectID("panel", in: glass)
         .openCodeGlassEffectTransition(reduceMotion ? .materialize : .matchedGeometry)
         .openCodeTapTarget(minSize: 48)

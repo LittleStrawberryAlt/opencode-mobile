@@ -451,7 +451,7 @@ private struct DrawerFooterTrailing: View {
             .frame(width: size, height: size)
             .openCodeTapTarget()
             // tap-target: ok the button fills its half (`contentShape(.rect)`).
-            .openCodeGlassEffect(.regular.interactive(), in: .capsule)
+            .openCodeGlassEffect(.regular, in: .capsule, interactive: true)
             .openCodeGlassEffectUnion(id: "footer", namespace: glass)
             .transition(.opacity)
         }
@@ -459,7 +459,7 @@ private struct DrawerFooterTrailing: View {
           .frame(width: size, height: size)
           .openCodeTapTarget()
           // tap-target: ok the button fills its square (`contentShape(.rect)`).
-          .openCodeGlassEffect(.regular.interactive(), in: .capsule)
+          .openCodeGlassEffect(.regular, in: .capsule, interactive: true)
           .openCodeGlassEffectUnion(id: "footer", namespace: glass)
           // The call's half stands left of Settings: the orb breaks out of
           // it, and a call ending with the drawer open lands there.

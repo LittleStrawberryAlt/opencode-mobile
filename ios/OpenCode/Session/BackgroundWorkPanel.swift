@@ -548,7 +548,7 @@ private struct BackgroundWorkPresentation: ViewModifier {
       .frame(height: height)
       // A word leaving fades where it stood; never past the glass.
       .clipShape(shape)
-      .openCodeGlassEffect(.regular.interactive(), in: shape)
+      .openCodeGlassEffect(.regular, in: shape, interactive: true)
       .openCodeGlassEffectID("background-work", in: glassNamespace)
       // Arriving or leaving with the work, it materializes in place.
       .openCodeGlassEffectTransition(reducedMotion || !hasWork ? .materialize : .matchedGeometry)

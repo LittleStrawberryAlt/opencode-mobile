@@ -21,7 +21,8 @@ import Synchronization
 /// checks extension memory headroom, captures mono PCM via `ShareDirectAudioCapture`
 /// with automatic fallback to `ShareWebAudioCapture` when the host app or iOS blocks
 /// extension `AVAudioSession` recording, and streams live partial and final transcripts
-/// from iOS 26's on-device `SpeechAnalyzer`.
+/// from the on-device speech backend: iOS 26's `SpeechAnalyzer`, or `SFSpeechRecognizer`
+/// below it. The backend is picked once, in `Run.makeSpeech`.
 @MainActor
 final class ShareDictationEngine {
   /// Minimum free headroom below the ~120 MB extension ceiling required to start:
@@ -96,7 +97,7 @@ private final class Run {
   private let levels: DictationLevels
   private let continuation: AsyncThrowingStream<ShareDictationEvent, Error>.Continuation
   private let audioBuffer = ShareAudioStreamBuffer()
-  private let speech = ShareSpeechSession()
+  private let speech: any ShareDictationSpeech
 
   private var directCapture: ShareDirectAudioCapture.Running?
   private var webCapture: ShareWebAudioCapture?
@@ -125,6 +126,17 @@ private final class Run {
     self.hostView = hostView
     self.levels = levels
     self.continuation = continuation
+    self.speech = Self.makeSpeech()
+  }
+
+  /// The one availability gate into the speech backend: iOS 26's on-device
+  /// analyzer, or the recognizer below it. Both feed the same audio buffer
+  /// pipeline and deliver transcripts through the same callbacks.
+  private static func makeSpeech() -> any ShareDictationSpeech {
+    if #available(iOS 26.0, *) {
+      return ShareSpeechSession()
+    }
+    return ShareRecognizerSession()
   }
 
   func begin() {
@@ -375,7 +387,7 @@ private final class Run {
     continuation.finish(throwing: error)
   }
 
-  private func abortCaptureResources() -> ShareSpeechSession {
+  private func abortCaptureResources() -> any ShareDictationSpeech {
     finished = true
     stopping = true
     tearDownObserversAndTasks(cancelSpeechTask: true)
@@ -438,9 +450,19 @@ private final class Run {
 #endif
 }
 
-// MARK: - SpeechAnalyzer Connection
+/// One dictation backend for a recording: the iOS 26 on-device analyzer or the
+/// recognizer below. Both feed the shared audio buffer pipeline and deliver
+/// partial/final transcript text through the same callbacks.
+private protocol ShareDictationSpeech: Actor {
+  func start(input: ShareAudioStreamBuffer) async throws -> AsyncThrowingStream<String, Error>
+  func finish() async
+  func cancel() async
+}
+
+// MARK: - SpeechAnalyzer Connection (iOS 26)
 
 nonisolated private extension ShareAudioStreamBuffer {
+  @available(iOS 26.0, *)
   func connect(
     targetFormat: AVAudioFormat,
     continuation: AsyncStream<AnalyzerInput>.Continuation
@@ -463,9 +485,10 @@ nonisolated private extension ShareAudioStreamBuffer {
   }
 }
 
-// MARK: - On-Device SpeechAnalyzer Session
+// MARK: - On-Device SpeechAnalyzer Session (iOS 26)
 
-private actor ShareSpeechSession {
+@available(iOS 26.0, *)
+private actor ShareSpeechSession: ShareDictationSpeech {
   private enum SelectedModule {
     case speech(SpeechTranscriber)
     case dictation(DictationTranscriber)
@@ -634,6 +657,173 @@ private actor ShareSpeechSession {
     if let installation = try await AssetInventory.assetInstallationRequest(supporting: selected.modules) {
       try await installation.downloadAndInstall()
     }
+  }
+}
+
+// MARK: - Recognizer Buffer Connection (iOS 18)
+
+/// The recognizer's request, fed from the capture thread. `@unchecked
+/// Sendable`: only the capture ever touches it, as the analyzer path's
+/// stream continuation is.
+nonisolated private final class RecognizerRequestBox: @unchecked Sendable {
+  fileprivate let base: SFSpeechAudioBufferRecognitionRequest
+  init(_ base: SFSpeechAudioBufferRecognitionRequest) { self.base = base }
+}
+
+nonisolated private extension ShareAudioStreamBuffer {
+  /// Feeds converted buffers into the recognizer's request, as the analyzer's
+  /// `AnalyzerInput` connect above.
+  func connect(targetFormat: AVAudioFormat, request: SFSpeechAudioBufferRecognitionRequest) -> Bool {
+    let box = RecognizerRequestBox(request)
+    return connect(
+      converter: ShareAudioBufferConverter(targetFormat: targetFormat),
+      deliver: { box.base.append($0) },
+      finish: { box.base.endAudio() }
+    )
+  }
+}
+
+// MARK: - Recognizer Session (iOS 18)
+
+/// The iOS 18 dictation backend: `SFSpeechRecognizer` with buffered recognition,
+/// on-device only, fed from the same audio buffer pipeline and delivering
+/// partial/final text through the same callbacks as the analyzer.
+private actor ShareRecognizerSession: ShareDictationSpeech {
+  /// The buffers are converted to the same mono 16-bit PCM the analyzer path uses.
+  private static let audioFormat = AVAudioFormat(
+    commonFormat: .pcmFormatInt16,
+    sampleRate: 16_000,
+    channels: 1,
+    interleaved: true
+  )
+
+  /// Sendable bridge from the recognizer's callback queue into this session.
+  private enum Event: Sendable {
+    case segment(text: String, isFinal: Bool)
+    case failure(Error)
+    case end
+  }
+
+  private var request: SFSpeechAudioBufferRecognitionRequest?
+  private var task: SFSpeechRecognitionTask?
+  private var cancelled = false
+
+  func start(input: ShareAudioStreamBuffer) async throws -> AsyncThrowingStream<String, Error> {
+    try checkLive(input)
+    // Speech recognition authorization, as the mic's in `Run.begin`: requested
+    // once, awaited with the stream's start.
+    let authorized: Bool = switch SFSpeechRecognizer.authorizationStatus() {
+    case .authorized: true
+    case .notDetermined:
+      await withCheckedContinuation { speechContinuation in
+        SFSpeechRecognizer.requestAuthorization { status in
+          speechContinuation.resume(returning: status == .authorized)
+        }
+      }
+    case .denied, .restricted: false
+    @unknown default: false
+    }
+    try checkLive(input)
+    guard authorized else { throw ShareDictationError.audioUnavailable }
+    try checkLive(input)
+
+    guard let recognizer = Self.selectRecognizer() else {
+      throw ShareDictationError.localeUnsupported
+    }
+    guard let format = Self.audioFormat else {
+      throw ShareDictationError.audioUnavailable
+    }
+    try checkLive(input)
+
+    let request = SFSpeechAudioBufferRecognitionRequest()
+    request.shouldReportPartialResults = true
+    // On-device only, as the iOS 26 analyzer path: dictation audio never leaves
+    // the phone (`NSSpeechRecognitionUsageDescription` says the same).
+    request.requiresOnDeviceRecognition = true
+    self.request = request
+    guard input.connect(targetFormat: format, request: request) else {
+      throw CancellationError()
+    }
+
+    let (transcripts, continuation) = AsyncThrowingStream<String, Error>.makeStream()
+    let (events, eventsContinuation) = AsyncStream<Event>.makeStream()
+    task = recognizer.recognitionTask(with: request) { result, error in
+      switch (result, error) {
+      case let (result?, _):
+        eventsContinuation.yield(.segment(text: result.bestTranscription.formattedString, isFinal: result.isFinal))
+      case let (nil, error?):
+        eventsContinuation.yield(.failure(error))
+        eventsContinuation.finish()
+      case (nil, nil):
+        eventsContinuation.yield(.end)
+        eventsContinuation.finish()
+      }
+    }
+
+    let reader = Task {
+      var accumulator = ShareTranscriptAccumulator()
+      for await event in events {
+        switch event {
+        case let .segment(text, isFinal):
+          continuation.yield(accumulator.apply(text, isFinal: isFinal))
+        case let .failure(error):
+          continuation.finish(throwing: error)
+          return
+        case .end:
+          continuation.finish()
+          return
+        }
+      }
+      continuation.finish()
+    }
+    continuation.onTermination = { _ in reader.cancel() }
+    return transcripts
+  }
+
+  func finish() async {
+    // The buffer ended (`request.endAudio()` from its finish hook); `task.finish()`
+    // waits the final words out, the analyzer's finalize-through-end-of-input.
+    task?.finish()
+  }
+
+  func cancel() async {
+    cancelled = true
+    request?.endAudio()
+    task?.cancel()
+    task = nil
+    request = nil
+  }
+
+  private func checkLive(_ input: ShareAudioStreamBuffer) throws {
+    if cancelled || input.isDiscarded || Task.isCancelled {
+      throw CancellationError()
+    }
+  }
+
+  /// The recognizer for what the person speaks, as the analyzer's
+  /// `selectTranscriber`: preferred languages first, then the language, then
+  /// US English.
+  private static func selectRecognizer() -> SFSpeechRecognizer? {
+    let candidates = Locale.preferredLanguages.map(Locale.init(identifier:)) + [Locale.current]
+    let supported = SFSpeechRecognizer.supportedLocales()
+    for candidate in candidates {
+      if let matched = Self.matchLocale(of: candidate, in: supported),
+         let recognizer = SFSpeechRecognizer(locale: matched) {
+        return recognizer
+      }
+    }
+    if let english = supported.first(where: { $0.identifier(.bcp47) == "en-US" }) {
+      return SFSpeechRecognizer(locale: english)
+    }
+    return nil
+  }
+
+  private static func matchLocale(of candidate: Locale, in supported: [Locale]) -> Locale? {
+    if let exact = supported.first(where: { $0.identifier(.bcp47) == candidate.identifier(.bcp47) }) {
+      return exact
+    }
+    guard let languageCode = candidate.language.languageCode else { return nil }
+    return supported.first(where: { $0.language.languageCode == languageCode })
   }
 }
 

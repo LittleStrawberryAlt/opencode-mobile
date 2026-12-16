@@ -16,6 +16,12 @@ struct QueuedMessagesSheet: View {
   let onCancel: (String) -> Void
   let onClose: () -> Void
 
+  /// `ButtonRole.close` is iOS 26+; below, Close carries no role (it's not destructive).
+  private var closeRole: ButtonRole? {
+    guard #available(iOS 26.0, *) else { return nil }
+    return .close
+  }
+
   @Environment(\.accessibilityReduceMotion) private var reducedMotion
   /// Each row's measured height, by message.
   @State private var rowHeights: [String: CGFloat] = [:]
@@ -78,7 +84,7 @@ struct QueuedMessagesSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close, action: onClose)
+          Button("Close", systemImage: "xmark", role: closeRole, action: onClose)
             .accessibilityIdentifier("queued-messages-close")
         }
       }

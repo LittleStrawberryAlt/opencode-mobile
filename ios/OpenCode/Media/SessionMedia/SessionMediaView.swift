@@ -16,6 +16,11 @@ struct SessionMediaView: View {
   let onOpenFile: (AgentFileReference) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dismiss) private var dismiss
+  /// `ButtonRole.close` is iOS 26+; below, Close carries no role (it's not destructive).
+  private var closeRole: ButtonRole? {
+    guard #available(iOS 26.0, *) else { return nil }
+    return .close
+  }
 
   var body: some View {
     NavigationStack {
@@ -30,7 +35,7 @@ struct SessionMediaView: View {
             ToolbarItem(placement: .topBarLeading) { layoutToggle }
           }
           ToolbarItem(placement: .topBarTrailing) {
-            Button(role: .close) { dismiss() }
+            Button("Close", systemImage: "xmark", role: closeRole) { dismiss() }
               .accessibilityIdentifier("session-media-close")
           }
         }
