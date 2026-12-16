@@ -49,11 +49,12 @@ extension View {
 // iOS 26+ maps our stand-in values onto the real API; iOS 18 falls back to
 // the closest system material or no-ops. Never call `glassEffect`,
 // `GlassEffectContainer`, `glassEffectID`, `glassEffectUnion`,
-// `glassEffectTransition`, `buttonStyle(.glass)` or the scroll edge effect
-// modifiers directly, and never hand the SDK's glass value, transition or
-// scroll edge style types across a signature — the stand-in enums above and
-// the `#available` branches in this file are the only places the SDK types
-// may appear, so the iOS 18 floor is checkable in one place.
+// `glassEffectTransition`, `buttonStyle(.glass)`, the scroll edge effect
+// modifiers, `safeAreaBar` or `navigationSubtitle` directly, and never hand
+// the SDK's glass value, transition or scroll edge style types across a
+// signature — the stand-in enums above and the `#available` branches in this
+// file are the only places the SDK types may appear, so the iOS 18 floor is
+// checkable in one place.
 
 extension View {
   /// Liquid Glass in a shape: the real effect on iOS 26+, the closest system
@@ -153,6 +154,29 @@ extension View {
   func openCodeScrollEdgeEffectHidden(_ hidden: Bool, for edges: Edge.Set) -> some View {
     if #available(iOS 26.0, *) {
       scrollEdgeEffectHidden(hidden, for: edges)
+    } else {
+      self
+    }
+  }
+
+  /// A bar beside the safe area that scrolling content runs behind: the
+  /// scroll edge bar on iOS 26+, the safe area inset below (the closest
+  /// system API; 18 without the edge effect under the bar).
+  @ViewBuilder
+  func openCodeSafeAreaBar(edge: VerticalEdge, spacing: CGFloat? = nil, @ViewBuilder content: () -> some View) -> some View {
+    if #available(iOS 26.0, *) {
+      safeAreaBar(edge: edge, spacing: spacing, content: content)
+    } else {
+      safeAreaInset(edge: edge, spacing: spacing, content: content)
+    }
+  }
+
+  /// The navigation bar's subtitle on iOS 26+; below, a no-op (the subtitle
+  /// didn't exist, and nothing is visually lost).
+  @ViewBuilder
+  func openCodeNavigationSubtitle(_ subtitle: some StringProtocol) -> some View {
+    if #available(iOS 26.0, *) {
+      navigationSubtitle(subtitle)
     } else {
       self
     }

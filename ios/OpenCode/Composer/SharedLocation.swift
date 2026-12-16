@@ -203,23 +203,46 @@ private enum LiveLocation {
       accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil,
       capturedAt: fix.timestamp
     )
-    if let request = MKReverseGeocodingRequest(location: fix),
-       let item = try? await request.mapItems.first {
-      let address = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
-        ?? item.address?.fullAddress
-      location.address = address
-      // "Apple Park, 1 Apple Park Way, …": the place as the title, the
-      // street address under it. A bare street address stays as is.
-      if let name = item.name, !name.isEmpty {
-        if let address, address.hasPrefix(name + ", ") {
-          location.place = name
-          location.address = String(address.dropFirst(name.count + 2))
-        } else if !(address ?? "").hasPrefix(name) {
-          location.place = name
-        }
+    if #available(iOS 26.0, *) {
+      if let request = MKReverseGeocodingRequest(location: fix),
+         let item = try? await request.mapItems.first {
+        let address = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
+          ?? item.address?.fullAddress
+        apply(place: item.name, address: address, to: &location)
       }
+    } else if let placemark = try? await CLGeocoder().reverseGeocodeLocation(fix).first {
+      apply(place: placemark.name, address: singleLineAddress(of: placemark), to: &location)
     }
     return location
+  }
+
+  /// "Apple Park, 1 Apple Park Way, …": the place as the title, the
+  /// street address under it. A bare street address stays as is.
+  private static func apply(place: String?, address: String?, to location: inout SharedLocation) {
+    location.address = address
+    if let name = place, !name.isEmpty {
+      if let address, address.hasPrefix(name + ", ") {
+        location.place = name
+        location.address = String(address.dropFirst(name.count + 2))
+      } else if !(address ?? "").hasPrefix(name) {
+        location.place = name
+      }
+    }
+  }
+
+  /// The placemark's address on one line without its region, as the reverse
+  /// geocoding request's full address.
+  private static func singleLineAddress(of placemark: CLPlacemark) -> String? {
+    var parts: [String] = []
+    if let name = placemark.name, !name.isEmpty, name != placemark.thoroughfare {
+      parts.append(name)
+    }
+    if let street = placemark.thoroughfare, !street.isEmpty { parts.append(street) }
+    if let city = placemark.locality, !city.isEmpty { parts.append(city) }
+    if let state = placemark.administrativeArea, !state.isEmpty { parts.append(state) }
+    if let zip = placemark.postalCode, !zip.isEmpty { parts.append(zip) }
+    guard !parts.isEmpty else { return nil }
+    return parts.joined(separator: ", ")
   }
 
   private static func bestFix() async throws -> CLLocation {

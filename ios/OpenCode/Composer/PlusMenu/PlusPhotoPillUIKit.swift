@@ -324,7 +324,9 @@ final class PhotoPillView: UIView, UIContextMenuInteractionDelegate {
     }
     tintView.alpha = systemTint || count <= 0 ? 0 : PhotoPillTunables.tintOpacity.value
     if systemTint { glass.effect = Self.pillEffect(tint: count > 0 ? .tintColor : nil) }
-    else if (glass.effect as? UIGlassEffect)?.tintColor != nil { glass.effect = Self.pillEffect(tint: nil) }
+    else if #available(iOS 26, *), let effect = glass.effect as? UIGlassEffect, effect.tintColor != nil {
+      glass.effect = Self.pillEffect(tint: nil)
+    }
 
     let line = metrics.lineHeight
     let y = (height - line) / 2

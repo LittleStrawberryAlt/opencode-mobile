@@ -303,8 +303,8 @@ enum HeaderBlurProbe {
     case nil: parts.append("path=?")
     }
     if let scrollView = bridge?.scrollView {
-      parts.append("edge=\(scrollView.topEdgeEffect.isHidden ? "hidden" : "shown")")
-      parts.append("style=\(scrollView.topEdgeEffect.style == .hard ? "hard" : "soft")")
+      parts.append("edge=\(scrollView.openCodeTopEdgeEffectHidden ? "hidden" : "shown")")
+      parts.append("style=\(scrollView.openCodeTopEdgeEffectStyleName)")
       if let window = scrollView.window {
         let pockets = scrollView.subviews
           .filter { !($0 is UICollectionReusableView) && abs($0.bounds.width - scrollView.bounds.width) < 1 && abs($0.bounds.height - scrollView.bounds.height) < 1 }
@@ -407,7 +407,10 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
 
   final class Controller: UIViewController {
     let hosting: UIHostingController<Content>
-    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+    /// The scroll-edge container interaction, iOS 26+: the transcript's edge
+    /// effect follows the scroll view under this controller's content. Below,
+    /// there is no edge effect, and every setup is a no-op.
+    private var edgeInteraction: (any ScrollEdgeInteractionHosting)?
     var interactiveHeight: CGFloat = .infinity {
       didSet { (viewIfLoaded as? PassthroughView)?.interactiveHeight = interactiveHeight }
     }
@@ -418,8 +421,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
     init(rootView: Content, bridge: SessionScrollEdgeBridge) {
       hosting = UIHostingController(rootView: rootView)
       super.init(nibName: nil, bundle: nil)
-      edgeInteraction.edge = .top
-      edgeInteraction.scrollView = bridge.scrollView
+      edgeInteraction = openCodeScrollEdgeInteraction(edge: .top, scrollView: bridge.scrollView)
       bridge.onScrollViewChange = { [weak self] scrollView in
         self?.connect(to: scrollView)
       }
@@ -439,7 +441,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
       container.interactiveHeight = interactiveHeight
       container.trailingPassthroughWidth = trailingPassthroughWidth
       container.backgroundColor = .clear
-      container.addInteraction(edgeInteraction)
+      edgeInteraction?.addTo(container)
       view = container
     }
 
@@ -454,8 +456,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
     }
 
     func connect(to scrollView: UIScrollView?) {
-      guard edgeInteraction.scrollView !== scrollView else { return }
-      edgeInteraction.scrollView = scrollView
+      guard edgeInteraction?.connect(to: scrollView) == true else { return }
       traceConnection()
     }
 
@@ -464,7 +465,7 @@ struct ScrollEdgeElementContainer<Content: View>: UIViewControllerRepresentable 
       guard ProcessInfo.processInfo.arguments.contains("-lab-safe-area-trace") else { return }
       NSLog(
         "[TranscriptTopEdgeElements] connected=%@ container=%@ descendants=%d",
-        (edgeInteraction.scrollView != nil).description,
+        (edgeInteraction?.isConnected == true).description,
         NSCoder.string(for: view.bounds), view.subviews.count
       )
 #endif

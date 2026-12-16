@@ -70,7 +70,7 @@ extension HomeView {
     // The buttons are glass, so their bar (and its soft edge) starts part
     // way up them (`DrawerTunables.controlsReach`): rows run on behind their
     // upper part before softening. The buttons draw above their bar.
-    .safeAreaBar(edge: .bottom, spacing: 0) {
+    .openCodeSafeAreaBar(edge: .bottom, spacing: 0) {
       drawerFloatingControls(width: width, insets: insets, footerBottom: footerBottom, customBottom: customBottom)
         .padding(.top, -drawerControlsReach)
     }

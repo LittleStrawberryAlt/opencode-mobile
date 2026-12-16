@@ -397,7 +397,13 @@ struct BrowserWebViewHost: UIViewRepresentable {
   private func applyInsets(to webView: WKWebView?) {
     guard let webView else { return }
     let obscured = Self.obscuredInsets(insets)
-    if webView.obscuredContentInsets != obscured { webView.obscuredContentInsets = obscured }
+    if #available(iOS 26.0, *) {
+      if webView.obscuredContentInsets != obscured { webView.obscuredContentInsets = obscured }
+    } else if webView.scrollView.contentInset != obscured {
+      // Below 26, the scroll view's content inset keeps web content clear of
+      // the chrome the way obscured insets do.
+      webView.scrollView.contentInset = obscured
+    }
   }
 
   /// WebKit raises on a negative obscured inset, and mid-rotation or

@@ -623,6 +623,7 @@ struct BrowserObscuredInsetsTests {
   }
 
   @Test func theWebViewAcceptsTheClampedInsets() {
+    guard #available(iOS 26.0, *) else { return }
     let webView = WKWebView()
     webView.obscuredContentInsets = BrowserWebViewHost.obscuredInsets(UIEdgeInsets(top: -1, left: -59, bottom: -2, right: -59))
     #expect(webView.obscuredContentInsets == .zero)
