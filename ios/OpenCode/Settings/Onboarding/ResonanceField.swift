@@ -272,7 +272,8 @@ nonisolated struct ResonanceFieldProbe: Equatable, Sendable {
     let crest = turns.isFinite ? Int(turns.rounded(.down)) : 0
     let r = (x * x + y * y).squareRoot()
     let edge = smoothstep(0.4 * max(radius, 0.01), max(radius, 0.01), r)
-    var strength = min(max((1 / (1 + max(distance, 0) / 230)) * (1 - edge), 0), 1)
+    let falloff: Double = 1 / (1 + max(distance, 0) / 230)
+    var strength: Double = min(max(falloff * (1 - edge), 0), 1)
     if point.y < top || point.y > bottom { strength = 0 }
     return ResonanceTouchHaptics.Probe(strength: strength, crest: crest)
   }

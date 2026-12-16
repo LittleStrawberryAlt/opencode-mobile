@@ -565,13 +565,16 @@ struct ModelLevelBars: View {
   }
 
   var body: some View {
-    let unit = height / 13
+    let unit: CGFloat = height / 13
     let filled = Self.filled(variants: variants, level: level)
+    let bars: [Double] = Self.heights(count: variants.count)
     HStack(alignment: .bottom, spacing: 2 * unit) {
-      ForEach(Array(Self.heights(count: variants.count).enumerated()), id: \.offset) { index, share in
-        RoundedRectangle(cornerRadius: 1.2 * unit)
+      ForEach(Array(bars.enumerated()), id: \.offset) { index, share in
+        let barUnit: CGFloat = 1.2 * unit
+        let barHeight: CGFloat = height * share
+        RoundedRectangle(cornerRadius: barUnit)
           .opacity(index < filled ? 1 : 0.28)
-          .frame(width: 3 * unit, height: height * share)
+          .frame(width: 3 * unit, height: barHeight)
       }
     }
     .frame(height: height, alignment: .bottom)

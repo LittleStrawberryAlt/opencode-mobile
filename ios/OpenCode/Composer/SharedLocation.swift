@@ -204,8 +204,10 @@ private enum LiveLocation {
       capturedAt: fix.timestamp
     )
     if #available(iOS 26.0, *) {
-      if let request = MKReverseGeocodingRequest(location: fix),
-         let item = try? await request.mapItems.first {
+      // The request is a temporary whose region ends at the access, so the
+      // non-Sendable value never crosses back out of it.
+      let item = try? await MKReverseGeocodingRequest(location: fix)?.mapItems.first
+      if let item {
         let address = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
           ?? item.address?.fullAddress
         apply(place: item.name, address: address, to: &location)

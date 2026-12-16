@@ -193,10 +193,12 @@ nonisolated struct SiteIcon: Equatable, @unchecked Sendable {
     let transparent = Double(pixels.count { $0.a < 32 }) / Double(count)
     let visible = pixels.filter { $0.a >= 128 }
     guard transparent >= 0.25, !visible.isEmpty else { return .mark(nil) }
-    let luminance = visible.reduce(0.0) { sum, pixel in
+    let weighted = visible.reduce(0.0) { sum, pixel in
       let a = Double(pixel.a)
-      return sum + (0.2126 * Double(pixel.r) + 0.7152 * Double(pixel.g) + 0.0722 * Double(pixel.b)) / a
-    } / Double(visible.count)
+      let contribution = 0.2126 * Double(pixel.r) + 0.7152 * Double(pixel.g) + 0.0722 * Double(pixel.b)
+      return sum + contribution / a
+    }
+    let luminance = weighted / Double(visible.count)
     return .mark(luminance < 0.25 ? .dark : luminance > 0.85 ? .light : nil)
   }
 

@@ -55,8 +55,8 @@ nonisolated extension MediaReferenceClient: DependencyKey {
   static func live(
     directory: URL? = nil,
     maxDiskBytes: Int = MediaReferenceLoader.maxDiskBytes,
-    fetch: (@escaping MediaReferenceLoader.Fetch)? = nil,
-    probe: (@escaping MediaReferenceLoader.Probe)? = nil,
+    fetch: MediaReferenceLoader.Fetch? = nil,
+    probe: MediaReferenceLoader.Probe? = nil,
     notificationCenter: NotificationCenter = .default
   ) -> Self {
     // Live fetch/probe references stay out of defaults: Swift 6.2.4 crashes inferring their isolation.
