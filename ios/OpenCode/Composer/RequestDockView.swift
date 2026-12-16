@@ -291,6 +291,15 @@ struct RequestDockView: View {
     .padding(.top, Self.headerTop)
   }
 
+  /// The close button's fill: concentric with the panel's corner (iOS 26+) or
+  /// a matching continuous rounding on iOS 18.
+  private var closeFillShape: AnyShape {
+    if #available(iOS 26.0, *) {
+      return AnyShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+    }
+    return AnyShape(RoundedRectangle(cornerRadius: Self.closeSize / 2, style: .continuous))
+  }
+
   private var closeButton: some View {
     Button { store.send(.requestDismissTapped, animation: motion) } label: {
       Image(systemName: "xmark")
@@ -298,7 +307,7 @@ struct RequestDockView: View {
         .foregroundStyle(.secondary)
         .frame(width: Self.closeSize, height: Self.closeSize)
         // The panel's container shape is the glass's (`requestPanel`).
-        .background(Color(.tertiarySystemFill), in: ConcentricRectangle(corners: .concentric, isUniform: true))
+        .background(Color(.tertiarySystemFill), in: closeFillShape)
         .frame(width: 44, height: 44)
         .contentShape(.rect)
     }

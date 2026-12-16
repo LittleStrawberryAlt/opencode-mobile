@@ -1,4 +1,5 @@
 import AppIntents
+import ComposableArchitecture
 import Foundation
 
 // App only. Each opens the app, where `perform` runs and hands its action to
@@ -7,7 +8,8 @@ import Foundation
 struct OpenSessionIntent: OpenIntent {
   static let title: LocalizedStringResource = "Open Session"
   static let description = IntentDescription("Opens a session in OpenCode.")
-  static let supportedModes: IntentModes = .foreground
+  // Upstream `supportedModes = .foreground` (iOS 26): `OpenIntent` already opens
+  // the app on iOS 16+, so behavior matches upstream unchanged.
 
   @Parameter(title: "Session")
   var target: SessionEntity
@@ -27,7 +29,9 @@ struct OpenSessionIntent: OpenIntent {
 struct NewSessionIntent: AppIntent {
   static let title: LocalizedStringResource = "New Session"
   static let description = IntentDescription("Starts a new session in OpenCode.")
-  static let supportedModes: IntentModes = .foreground
+  // iOS 18 path for the upstream `supportedModes = .foreground` (iOS 26): the
+  // app comes forward before the intent runs, as upstream does on iOS 26+.
+  static let openAppWhenRun = true
 
   @Parameter(title: "Project")
   var project: ProjectEntity?
@@ -50,7 +54,9 @@ struct NewSessionIntent: AppIntent {
 struct StartVoiceCallIntent: AppIntent {
   static let title: LocalizedStringResource = "Start Voice Call"
   static let description = IntentDescription("Starts a voice call with OpenCode in a session. Without a session, the call starts in the one you viewed last.")
-  static let supportedModes: IntentModes = .foreground
+  // iOS 18 path for the upstream `supportedModes = .foreground` (iOS 26): the
+  // app comes forward before the intent runs, as upstream does on iOS 26+.
+  static let openAppWhenRun = true
 
   @Parameter(title: "Session")
   var session: SessionEntity?
@@ -84,7 +90,9 @@ struct StartVoiceCallIntent: AppIntent {
 struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent {
   static let title: LocalizedStringResource = "Start Voice Call in Background"
   static let description = IntentDescription("Starts a voice call with OpenCode without opening the app. The call shows in the Dynamic Island and on the Lock Screen.")
-  static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+  // Upstream `supportedModes = [.background, .foreground(.dynamic)]` (iOS 26):
+  // headless first, foreground only when the call UI is needed. Omitted here —
+  // the default runs headless, and `perform`'s fallback opens the app (iOS 18 target).
 
   /// How long the call has to reach Connecting before the app opens instead.
   static let callTimeout: Duration = .seconds(8)
@@ -110,7 +118,7 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
           await activity.prestart(VoiceCallActivityAttributes(serverID: action.serverKey ?? "", sessionID: ""))
     else {
       AppLog.voice.notice("Background call intent opening the app")
-      try await continueInForeground(alwaysConfirm: false)
+      try await openApp()
       SystemActionInbox.shared.post(action)
       return .result()
     }
@@ -120,11 +128,24 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
     guard await activity.awaitCall(Self.callTimeout) else {
       // Still routed when the app is ready; it starts the call at most once.
       AppLog.voice.notice("Background call didn't start; opening the app")
-      try await continueInForeground(alwaysConfirm: false)
+      try await openApp()
       return .result()
     }
     AppLog.voice.notice("Background call started")
     return .result()
+  }
+
+  /// Brings the app forward (iOS 26+). On iOS 18 an intent can't escalate
+  /// mid-perform: open it through the app's own URL scheme instead — the
+  /// posted action waits for the first listener and routes like a tap.
+  @Dependency(\.openURL) private var openURL
+
+  private func openApp() async throws {
+    if #available(iOS 26.0, *) {
+      try await continueInForeground(alwaysConfirm: false)
+    } else {
+      await openURL(URL(string: "\(SystemAction.urlScheme)://last-session")!)
+    }
   }
 }
 #endif
