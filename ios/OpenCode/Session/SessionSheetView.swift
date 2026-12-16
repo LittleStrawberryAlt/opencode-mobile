@@ -565,10 +565,14 @@ struct ModelLevelBars: View {
   }
 
   var body: some View {
+    barsView
+  }
+
+  private var barsView: some View {
     let unit: CGFloat = height / 13
     let filled = Self.filled(variants: variants, level: level)
     let bars: [Double] = Self.heights(count: variants.count)
-    HStack(alignment: .bottom, spacing: 2 * unit) {
+    return HStack(alignment: .bottom, spacing: 2 * unit) {
       ForEach(Array(bars.enumerated()), id: \.offset) { index, share in
         let barUnit: CGFloat = 1.2 * unit
         let barHeight: CGFloat = height * share

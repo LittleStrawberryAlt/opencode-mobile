@@ -184,9 +184,9 @@ nonisolated enum TranscriptDragPayload: Equatable, Sendable {
                 let url = try await Self.downloadAgentFile(request, to: destination, server: resolvedServer, transfer: customTransfer)
                 let data = try Data(contentsOf: url, options: .mappedIfSafe)
                 progress.completedUnitCount = 100
-                completion(data, nil)
+                await completion(data, nil)
               } catch {
-                completion(Data(target.absolutePath.utf8), nil)
+                await completion(Data(target.absolutePath.utf8), nil)
               }
             }
           }
@@ -197,9 +197,9 @@ nonisolated enum TranscriptDragPayload: Equatable, Sendable {
               do {
                 let url = try await Self.downloadAgentFile(request, to: destination, server: resolvedServer, transfer: customTransfer)
                 progress.completedUnitCount = 100
-                completion(url.dataRepresentation, nil)
+                await completion(url.dataRepresentation, nil)
               } catch {
-                completion(nil, error)
+                await completion(nil, error)
               }
             }
           }

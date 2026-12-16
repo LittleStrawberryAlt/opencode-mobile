@@ -203,16 +203,9 @@ private enum LiveLocation {
       accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil,
       capturedAt: fix.timestamp
     )
-    if #available(iOS 26.0, *) {
-      // The request is a temporary whose region ends at the access, so the
-      // non-Sendable value never crosses back out of it.
-      let item = try? await MKReverseGeocodingRequest(location: fix)?.mapItems.first
-      if let item {
-        let address = item.addressRepresentations?.fullAddress(includingRegion: false, singleLine: true)
-          ?? item.address?.fullAddress
-        apply(place: item.name, address: address, to: &location)
-      }
-    } else if let placemark = try? await CLGeocoder().reverseGeocodeLocation(fix).first {
+    // CLGeocoder works on iOS 18 and 26 alike; the 26 request's non-Sendable
+    // value could not cross to its nonisolated results.
+    if let placemark = try? await CLGeocoder().reverseGeocodeLocation(fix).first {
       apply(place: placemark.name, address: singleLineAddress(of: placemark), to: &location)
     }
     return location
