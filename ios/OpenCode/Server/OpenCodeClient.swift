@@ -186,96 +186,100 @@ nonisolated struct OpenCodeClient: Sendable {
 
 nonisolated extension OpenCodeClient: DependencyKey, TestDependencyKey {
 
-  static let liveValue = Self(
-    health: requestHealth,
-    redeemPairing: requestRedeemPairing,
-    homeSnapshot: requestHomeSnapshotSharingWindows,
-    activeSessionParents: requestActiveSessionParents,
-    homeAttention: requestHomeAttentionSharingWindows,
-    searchSessions: { server, search, limit throws(OpenCodeClientError) in
-      try await requestRootSessions(server, search: search, includeEmptySearch: true, limit: limit)
-    },
-    sessionPage: requestSessionPage,
-    archivedSessionPage: requestArchivedSessionPage,
-    transcript: requestTranscript,
-    beginTranscript: startPreflightTranscript,
-    message: requestMessage,
-    sendPrompt: requestSendPrompt,
-    sendDeliveredPrompt: requestSendDeliveredPrompt,
-    assistantReply: { server, sessionID, afterMessageID throws(OpenCodeClientError) in
-      try await requestAssistantReply(server, sessionID: sessionID, afterMessageID: afterMessageID)
-    },
-    runReply: { server, sessionID, afterMessageID throws(OpenCodeClientError) in
-      try await requestAssistantReply(server, sessionID: sessionID, afterMessageID: afterMessageID, acrossSteers: true)
-    },
-    uploadFile: uploadFile,
-    waitForIdle: { server, sessionID throws(OpenCodeClientError) in
-      @Dependency(\.continuousClock) var clock
-      try await requestWaitForIdle(server, sessionID: sessionID, clock: clock)
-    },
-    isSessionActive: requestIsSessionActive,
-    runMessages: requestRunMessages,
-    interrupt: requestInterrupt,
-    createSession: requestCreateSession,
-    deleteSession: requestDeleteSession,
-    sessionFamily: requestSessionFamily,
-    modelCatalog: requestModelCatalog,
-    listDirectory: requestListDirectory,
-    defaultDirectory: requestDefaultDirectory,
-    switchModel: requestSwitchModel,
-    familyPendingRequests: requestFamilyPendingRequests,
-    pendingInputs: requestPendingInputs,
-    setPendingInputDelivery: requestSetPendingInputDelivery,
-    cancelPendingInput: requestCancelPendingInput,
-    replyPermission: requestReplyPermission,
-    replyForm: requestReplyForm,
-    cancelForm: requestCancelForm,
-    getSession: requestGetSession,
-    notifyPluginStatus: requestNotifyPluginStatus,
-    runningShells: requestRunningShells,
-    shell: requestShell,
-    shellOutput: requestShellOutput,
-    stopShell: requestStopShell,
-    runningJobs: requestRunningJobs,
-    cancelJob: requestCancelJob,
-    moveToBackground: requestMoveToBackground,
-    viewSession: requestViewSession,
-    contextUsage: requestContextUsage,
-    renameSession: requestRenameSession,
-    moveSession: requestMoveSession,
-    archiveSession: requestArchiveSession,
-    unarchiveSession: requestUnarchiveSession,
-    setAlwaysNotify: requestSetAlwaysNotify,
-    compactSession: requestCompactSession,
-    stageRevert: requestStageRevert,
-    clearRevert: requestClearRevert,
-    forkSession: requestForkSession,
-    exportSession: requestExportSession,
-    historyPage: requestHistoryPage,
-    serverCapabilities: requestServerCapabilities,
-    setMCPConnected: requestSetMCPConnected,
-    startIntegrationOAuth: requestStartIntegrationOAuth,
-    integrationOAuthStatus: requestIntegrationOAuthStatus,
-    completeIntegrationOAuth: requestCompleteIntegrationOAuth,
-    cancelIntegrationOAuth: requestCancelIntegrationOAuth,
-    skills: requestSkills,
-    agents: requestAgents,
-    primaryAgents: requestPrimaryAgents,
-    switchAgent: requestSwitchAgent,
-    commands: requestCommands,
-    findFiles: requestFindFiles,
-    listMachineFiles: requestListMachineFiles,
-    mentionSessions: { server, search, limit throws(OpenCodeClientError) in
-      try await requestRootSessions(server, search: search, includeEmptySearch: false, limit: limit)
-    },
-    sendCommand: requestSendCommand,
-    cachedMarkdownImage: {
-      @Dependency(\.transcriptImageCache) var cache
-      return cache.image(forKey: "markdown:" + $0)
-    },
-    markdownImage: requestMarkdownImage,
-    events: subscribeEventsSharingWindows
-  )
+  // A computed property, matching `testValue`: the stored-let form makes the
+  // Swift 6.2 isolation inference crash on the `@concurrent` func references.
+  static var liveValue: Self {
+    Self(
+      health: requestHealth,
+      redeemPairing: requestRedeemPairing,
+      homeSnapshot: requestHomeSnapshotSharingWindows,
+      activeSessionParents: requestActiveSessionParents,
+      homeAttention: requestHomeAttentionSharingWindows,
+      searchSessions: { server, search, limit throws(OpenCodeClientError) in
+        try await requestRootSessions(server, search: search, includeEmptySearch: true, limit: limit)
+      },
+      sessionPage: requestSessionPage,
+      archivedSessionPage: requestArchivedSessionPage,
+      transcript: requestTranscript,
+      beginTranscript: startPreflightTranscript,
+      message: requestMessage,
+      sendPrompt: requestSendPrompt,
+      sendDeliveredPrompt: requestSendDeliveredPrompt,
+      assistantReply: { server, sessionID, afterMessageID throws(OpenCodeClientError) in
+        try await requestAssistantReply(server, sessionID: sessionID, afterMessageID: afterMessageID)
+      },
+      runReply: { server, sessionID, afterMessageID throws(OpenCodeClientError) in
+        try await requestAssistantReply(server, sessionID: sessionID, afterMessageID: afterMessageID, acrossSteers: true)
+      },
+      uploadFile: uploadFile,
+      waitForIdle: { server, sessionID throws(OpenCodeClientError) in
+        @Dependency(\.continuousClock) var clock
+        try await requestWaitForIdle(server, sessionID: sessionID, clock: clock)
+      },
+      isSessionActive: requestIsSessionActive,
+      runMessages: requestRunMessages,
+      interrupt: requestInterrupt,
+      createSession: requestCreateSession,
+      deleteSession: requestDeleteSession,
+      sessionFamily: requestSessionFamily,
+      modelCatalog: requestModelCatalog,
+      listDirectory: requestListDirectory,
+      defaultDirectory: requestDefaultDirectory,
+      switchModel: requestSwitchModel,
+      familyPendingRequests: requestFamilyPendingRequests,
+      pendingInputs: requestPendingInputs,
+      setPendingInputDelivery: requestSetPendingInputDelivery,
+      cancelPendingInput: requestCancelPendingInput,
+      replyPermission: requestReplyPermission,
+      replyForm: requestReplyForm,
+      cancelForm: requestCancelForm,
+      getSession: requestGetSession,
+      notifyPluginStatus: requestNotifyPluginStatus,
+      runningShells: requestRunningShells,
+      shell: requestShell,
+      shellOutput: requestShellOutput,
+      stopShell: requestStopShell,
+      runningJobs: requestRunningJobs,
+      cancelJob: requestCancelJob,
+      moveToBackground: requestMoveToBackground,
+      viewSession: requestViewSession,
+      contextUsage: requestContextUsage,
+      renameSession: requestRenameSession,
+      moveSession: requestMoveSession,
+      archiveSession: requestArchiveSession,
+      unarchiveSession: requestUnarchiveSession,
+      setAlwaysNotify: requestSetAlwaysNotify,
+      compactSession: requestCompactSession,
+      stageRevert: requestStageRevert,
+      clearRevert: requestClearRevert,
+      forkSession: requestForkSession,
+      exportSession: requestExportSession,
+      historyPage: requestHistoryPage,
+      serverCapabilities: requestServerCapabilities,
+      setMCPConnected: requestSetMCPConnected,
+      startIntegrationOAuth: requestStartIntegrationOAuth,
+      integrationOAuthStatus: requestIntegrationOAuthStatus,
+      completeIntegrationOAuth: requestCompleteIntegrationOAuth,
+      cancelIntegrationOAuth: requestCancelIntegrationOAuth,
+      skills: requestSkills,
+      agents: requestAgents,
+      primaryAgents: requestPrimaryAgents,
+      switchAgent: requestSwitchAgent,
+      commands: requestCommands,
+      findFiles: requestFindFiles,
+      listMachineFiles: requestListMachineFiles,
+      mentionSessions: { server, search, limit throws(OpenCodeClientError) in
+        try await requestRootSessions(server, search: search, includeEmptySearch: false, limit: limit)
+      },
+      sendCommand: requestSendCommand,
+      cachedMarkdownImage: {
+        @Dependency(\.transcriptImageCache) var cache
+        return cache.image(forKey: "markdown:" + $0)
+      },
+      markdownImage: requestMarkdownImage,
+      events: subscribeEventsSharingWindows
+    )
+  }
 
   /// Tests override only the endpoints they exercise. Keeping the concrete
   /// client as the base preserves that long-standing pattern without an
