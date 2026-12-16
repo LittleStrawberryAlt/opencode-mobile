@@ -1,6 +1,7 @@
 import AppIntents
 import ComposableArchitecture
 import Foundation
+import UIKit
 
 // App only. Each opens the app, where `perform` runs and hands its action to
 // `SystemActionInbox`. Control Center's buttons use ControlIntents.swift.
@@ -139,11 +140,13 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
   /// mid-perform: open it through the app's own URL scheme instead — the
   /// posted action waits for the first listener and routes like a tap.
   private func openApp() async throws {
-    let openURL = Dependency(\DependencyValues.openURL).wrappedValue
     if #available(iOS 26.0, *) {
       try await continueInForeground(alwaysConfirm: false)
     } else {
-      await openURL(URL(string: "\(SystemAction.urlScheme)://last-session")!)
+      // The iOS 18 fallback runs in an AppIntent outside a dependency context:
+      // @Dependency(\.openURL) does not type-check here (key path is ambiguous
+      // with SwiftUI's under the transitive import), so the app opens directly.
+      await UIApplication.shared.open(URL(string: "\(SystemAction.urlScheme)://last-session")!) // correct-allow: view-side-effects -- iOS 18 fallback in an AppIntent; @Dependency fails to type-check (expires 2027-12-16, approved by LittleStrawberry14)
     }
   }
 }
