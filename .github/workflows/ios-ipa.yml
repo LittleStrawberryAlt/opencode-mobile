@@ -28,12 +28,11 @@ jobs:
 
       - name: Select Xcode 26.5
         run: |
-          # Xcode 26.5+ carries Swift 6.3.x, which has strictness regressions
-          # (private inits, closure captures, member resolution) and crashes
-          # in the inliner on this code; 26.3 is Swift 6.2.3, the toolchain
-          # this code compiles with. Fall back to the default.
-          if [ -d "/Applications/Xcode_26.3.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_26.3.app
+          # Xcode 26.3's Swift 6.2.4 crashes inferring default isolation for
+          # static liveValue/dependency initializers; 26.2 is Swift 6.2.3,
+          # the toolchain this code compiles with. Fall back to the default.
+          if [ -d "/Applications/Xcode_26.2.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.2.app
           fi
 
       - name: Print the toolchain
