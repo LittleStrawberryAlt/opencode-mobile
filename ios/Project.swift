@@ -22,8 +22,10 @@ let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor, approachableC
   /// Swift 6.2.4's isolated-conformance inference makes the TCA/CasePathable
   /// macros' synthesized conformances MainActor-isolated even for nonisolated
   /// types (pointfreeco/swift-composable-architecture#3768); this disables just
-  /// that feature, keeping the other approachable-concurrency semantics.
-  <> Settings.set("SWIFT_UPCOMING_FEATURE_InferIsolatedConformances", false)
+  /// that feature, keeping the other approachable-concurrency semantics. The
+  /// all-caps name is the programmatic one from Swift.xcspec — the per-feature
+  /// setting overrides the group via its default value.
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES", false)
 let nonTestableDebug = Settings.set("ENABLE_TESTABILITY", false, in: .debug)
 
 // Shared capability identifiers verified across the app and its extensions at `keel check` time.
