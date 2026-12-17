@@ -187,6 +187,9 @@ var openCode = AppTarget(
     settings: signing
         <> versioning
         <> .swift(.v6, defaultIsolation: .mainActor, approachableConcurrency: true, opaqueTypeErasure: true)
+        // TCA compiles only into the app target: disable just InferIsolatedConformances
+        // here too (pointfreeco/swift-composable-architecture#3768), same as swift6Main.
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES", false)
         <> .appIcon("AppIcon")
         <> .bridgingHeader("OpenCode/OpenCode-Bridging-Header.h")
         <> appStoreConditions
