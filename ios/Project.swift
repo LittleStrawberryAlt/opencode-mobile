@@ -23,10 +23,11 @@ let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor)
   /// a per-feature InferIsolatedConformances override cannot disable it
   /// (pointfreeco/swift-composable-architecture#3768: its isolated-conformance
   /// inference makes the TCA macros' synthesized conformances MainActor-isolated
-  /// even for nonisolated types). Mirror the group minus that one feature.
+  /// even for nonisolated types). Mirror the group minus that feature.
+  /// InternalImportsByDefault is also dropped: the codebase relies on
+  /// transitive symbol re-exports that Swift 6.2.1's checker rejects.
   <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
   <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
-  <> Settings.set("SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT", true)
   <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
   <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
 let nonTestableDebug = Settings.set("ENABLE_TESTABILITY", false, in: .debug)
@@ -191,10 +192,10 @@ var openCode = AppTarget(
         <> versioning
         <> .swift(.v6, defaultIsolation: .mainActor, opaqueTypeErasure: true)
         // Mirror the approachable-concurrency group minus InferIsolatedConformances
-        // (pointfreeco/swift-composable-architecture#3768), same as swift6Main.
+        // (pointfreeco/swift-composable-architecture#3768) and InternalImportsByDefault
+        // (the codebase relies on transitive re-exports), same as swift6Main.
         <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
         <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
-        <> Settings.set("SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT", true)
         <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
         <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
         <> .appIcon("AppIcon")
