@@ -38,8 +38,15 @@ jobs:
 
       - name: Install the iOS platform
         run: |
-          xcodebuild -downloadPlatform iOS -buildVersion 26.1 ||
-            xcodebuild -downloadPlatform iOS
+          # The Apple CDN download is flaky from hosted runners; retry it.
+          for attempt in 1 2 3; do
+            if xcodebuild -downloadPlatform iOS -buildVersion 26.1; then
+              exit 0
+            fi
+            echo "Platform download attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
+          xcodebuild -downloadPlatform iOS
 
       - name: Print the toolchain
         run: |
