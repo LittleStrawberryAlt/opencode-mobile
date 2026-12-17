@@ -26,14 +26,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode 26.5
+      - name: Select Xcode 26.1.1
         run: |
-          # Xcode 26.3 is Swift 6.2.4: the newest toolchain this code compiles
-          # with (26.4+ carries Swift 6.3.x, which has strictness regressions
-          # and crashes on this code). Fall back to the default if absent.
-          if [ -d "/Applications/Xcode_26.3.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_26.3.app
+          # The closest toolchain to upstream's: 26.2+ (Swift 6.2.3+) hits
+          # isolation-inference bugs and 26.4+ (Swift 6.3.x) has strictness
+          # regressions on this codebase. 26.1.1 needs its iOS device platform
+          # installed below (the runner only keeps the newest runtimes).
+          if [ -d "/Applications/Xcode_26.1.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.1.1.app
           fi
+
+      - name: Install the iOS platform
+        run: |
+          xcodebuild -downloadPlatform iOS -buildVersion 26.1 ||
+            xcodebuild -downloadPlatform iOS
 
       - name: Print the toolchain
         run: |
