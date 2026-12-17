@@ -139,6 +139,7 @@ struct StartBackgroundVoiceCallIntent: AudioRecordingIntent, LiveActivityIntent 
   /// Brings the app forward (iOS 26+). On iOS 18 an intent can't escalate
   /// mid-perform: open it through the app's own URL scheme instead — the
   /// posted action waits for the first listener and routes like a tap.
+  @MainActor
   private func openApp() async throws {
     if #available(iOS 26.0, *) {
       try await continueInForeground(alwaysConfirm: false)

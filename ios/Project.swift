@@ -19,6 +19,11 @@ let signing = Settings.signing(team: "5NZ4Q7NXJ4")
 let appStoreVersion = "1.0"
 let versioning = Settings.version(marketing: appStore ? appStoreVersion : "9.0.0", build: 37)
 let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor, approachableConcurrency: true)
+  /// Swift 6.2.4's isolated-conformance inference makes the TCA/CasePathable
+  /// macros' synthesized conformances MainActor-isolated even for nonisolated
+  /// types (pointfreeco/swift-composable-architecture#3768); this disables just
+  /// that feature, keeping the other approachable-concurrency semantics.
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_InferIsolatedConformances", false)
 let nonTestableDebug = Settings.set("ENABLE_TESTABILITY", false, in: .debug)
 
 // Shared capability identifiers verified across the app and its extensions at `keel check` time.

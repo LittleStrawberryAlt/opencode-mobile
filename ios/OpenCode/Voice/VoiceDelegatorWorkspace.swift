@@ -1,6 +1,13 @@
 import CryptoKit
 import Foundation
 
+/// The tool arguments, boxed: `[String: Any]` is non-Sendable, and the retry
+/// budget's closures escape the nonisolated context under Swift 6.2's checks.
+nonisolated private final class ArgumentsBox: @unchecked Sendable {
+  let value: [String: Any]
+  init(_ value: [String: Any]) { self.value = value }
+}
+
 /// The delegator's tools for one request, acting on OpenCode. Holds where the
 /// request thinks the user is (it moves with `open_session`) and the prompts
 /// it sent, so their replies can be spoken later.
@@ -323,7 +330,8 @@ actor VoiceDelegatorWorkspace {
     case "send_message":
       // One budget for the tool: finding the session, the pick, the prompt.
       let budget = RetryBudget(start.latency.total)
-      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(arguments) }
+      let args = ArgumentsBox(arguments)
+      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(args.value) }
       let delivery: OpenCodeDelivery = (arguments["delivery"] as? String) == "queue" ? .queue : .steer
       let attachCallLog = arguments["attach_call_log"] as? Bool ?? false
       if delivery == .steer, let held = await heldByRequest(session, budget: budget) { return held }
@@ -340,7 +348,8 @@ actor VoiceDelegatorWorkspace {
 
     case "send_call_log":
       let budget = RetryBudget(start.latency.total)
-      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(arguments) }
+      let args = ArgumentsBox(arguments)
+      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(args.value) }
       let instruction = Self.note(arguments) ?? "Inspect the attached voice call log from this call."
       if let held = await heldByRequest(session, budget: budget) { return held }
       let outcome = try await send(instruction, to: session, delivery: .steer, attachCallLog: true, budget: budget)
@@ -364,7 +373,8 @@ actor VoiceDelegatorWorkspace {
         return Self.json(["error": failure.message, "screenshot_attached": false] as [String: Any])
       }
       let budget = RetryBudget(start.latency.total)
-      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(arguments) }
+      let args = ArgumentsBox(arguments)
+      let session = try await budget.required { () throws(OpenCodeClientError) in try await target(args.value) }
       if let held = await heldByRequest(session, budget: budget) { return held }
       var appState = start.appState
       appState?.screen = capture.screen

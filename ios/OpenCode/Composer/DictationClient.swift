@@ -634,7 +634,10 @@ nonisolated private final class RecognizerRequestBox: @unchecked Sendable {
 nonisolated private final class LoadedRecognizer: @unchecked Sendable {
   let recognizer: SFSpeechRecognizer
   let request: SFSpeechAudioBufferRecognitionRequest
-  private let task = Mutex<SFSpeechRecognitionTask?>(nil)
+  // A plain NSLock-guarded var: Mutex's `inout sending` closure cannot take
+  // the non-Sendable recognition task under Swift 6.2's sendable checking.
+  private let taskLock = NSLock()
+  private var task: SFSpeechRecognitionTask?
 
   init(recognizer: SFSpeechRecognizer, request: SFSpeechAudioBufferRecognitionRequest) {
     self.recognizer = recognizer
@@ -642,10 +645,16 @@ nonisolated private final class LoadedRecognizer: @unchecked Sendable {
   }
 
   func setTask(_ recognition: SFSpeechRecognitionTask) {
-    task.withLock { $0 = recognition }
+    taskLock.lock()
+    defer { taskLock.unlock() }
+    task = recognition
   }
 
-  var recognitionTask: SFSpeechRecognitionTask? { task.withLock { $0 } }
+  var recognitionTask: SFSpeechRecognitionTask? {
+    taskLock.lock()
+    defer { taskLock.unlock() }
+    return task
+  }
 }
 
 /// The iOS 18 dictation backend: `SFSpeechRecognizer` with buffered

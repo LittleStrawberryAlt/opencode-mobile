@@ -373,7 +373,9 @@ actor VoicePreviewCoordinator {
 private final class VoicePreviewAudioPlayer: NSObject, AVAudioPlayerDelegate {
   fileprivate static let shared = VoicePreviewAudioPlayer()
 
-  private var player: AVAudioPlayer?
+  /// `nonisolated(unsafe)`: the delegate callbacks compare and clear it from
+  /// the player's callback thread; the preview continuation stays MainActor.
+  nonisolated(unsafe) private var player: AVAudioPlayer?
   private var continuation: CheckedContinuation<Void, any Error>?
 
   func play(data: Data) async throws {
@@ -424,9 +426,11 @@ private final class VoicePreviewAudioPlayer: NSObject, AVAudioPlayerDelegate {
   }
 
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    // Compare and clear on the callback thread (the player is
+    // `nonisolated(unsafe)`); only the Sendable flag hops to the main actor.
+    guard self.player === player else { return }
+    self.player = nil
     Task { @MainActor in
-      guard self.player === player else { return }
-      self.player = nil
       if let continuation = self.continuation {
         self.continuation = nil
         if flag {
