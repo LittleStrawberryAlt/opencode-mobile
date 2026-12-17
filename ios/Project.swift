@@ -18,14 +18,17 @@ let signing = Settings.signing(team: "5NZ4Q7NXJ4")
 /// each App Store release (docs/releasing.md#versions).
 let appStoreVersion = "1.0"
 let versioning = Settings.version(marketing: appStore ? appStoreVersion : "9.0.0", build: 37)
-let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor, approachableConcurrency: true)
-  /// Swift 6.2.4's isolated-conformance inference makes the TCA/CasePathable
-  /// macros' synthesized conformances MainActor-isolated even for nonisolated
-  /// types (pointfreeco/swift-composable-architecture#3768); this disables just
-  /// that feature, keeping the other approachable-concurrency semantics. The
-  /// all-caps name is the programmatic one from Swift.xcspec — the per-feature
-  /// setting overrides the group via its default value.
-  <> Settings.set("SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES", false)
+let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor)
+  /// Xcode 26.1's Approachable Concurrency group passes its flags directly, so
+  /// a per-feature InferIsolatedConformances override cannot disable it
+  /// (pointfreeco/swift-composable-architecture#3768: its isolated-conformance
+  /// inference makes the TCA macros' synthesized conformances MainActor-isolated
+  /// even for nonisolated types). Mirror the group minus that one feature.
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT", true)
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
+  <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
 let nonTestableDebug = Settings.set("ENABLE_TESTABILITY", false, in: .debug)
 
 // Shared capability identifiers verified across the app and its extensions at `keel check` time.
@@ -186,10 +189,14 @@ var openCode = AppTarget(
     ),
     settings: signing
         <> versioning
-        <> .swift(.v6, defaultIsolation: .mainActor, approachableConcurrency: true, opaqueTypeErasure: true)
-        // TCA compiles only into the app target: disable just InferIsolatedConformances
-        // here too (pointfreeco/swift-composable-architecture#3768), same as swift6Main.
-        <> Settings.set("SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES", false)
+        <> .swift(.v6, defaultIsolation: .mainActor, opaqueTypeErasure: true)
+        // Mirror the approachable-concurrency group minus InferIsolatedConformances
+        // (pointfreeco/swift-composable-architecture#3768), same as swift6Main.
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT", true)
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
+        <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
         <> .appIcon("AppIcon")
         <> .bridgingHeader("OpenCode/OpenCode-Bridging-Header.h")
         <> appStoreConditions
