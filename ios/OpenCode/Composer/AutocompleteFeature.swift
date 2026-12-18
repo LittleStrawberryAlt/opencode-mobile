@@ -163,8 +163,13 @@ nonisolated struct ComposerAutocompleteState: Equatable, Sendable {
   }
 }
 
+/// Not `nonisolated` like upstream: with InferIsolatedConformances off
+/// (Project.swift), Xcode 26.1.1 makes the @CasePathable conformance
+/// MainActor-isolated while the macro's reflection code stays nonisolated,
+/// which does not compile. Default MainActor isolation matches every other
+/// @CasePathable action enum in the app.
 @CasePathable
-nonisolated enum ComposerAutocompleteAction: Equatable, Sendable {
+enum ComposerAutocompleteAction: Equatable, Sendable {
   case catalogLoaded(
     directoryKey: String,
     skills: [OpenCodeAutocompleteSkill],
