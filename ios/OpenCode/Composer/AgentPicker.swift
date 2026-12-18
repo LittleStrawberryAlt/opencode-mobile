@@ -131,7 +131,7 @@ struct DefaultAgentSection: View {
 
   private var section: some View {
     Section {
-      Picker("Default Agent", selection: Binding(get: { selection }, set: onChange)) {
+      Picker("Default Agent", selection: Binding(get: { selection }, set: { onChange($0) })) {
         Text("Server Default").tag("")
         ForEach(agents) { agent in
           Text(agent.displayName).tag(agent.id)

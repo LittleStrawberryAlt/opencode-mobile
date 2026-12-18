@@ -111,7 +111,10 @@ extension SessionView {
     }
     .photosPicker(
       isPresented: $showsAllPhotos,
-      selection: Binding(get: { allPhotosSelection }, set: receiveAllPhotos),
+      // Closure, not the `receiveAllPhotos` method reference: passing a
+      // MainActor method as a Binding setter crashes swift-frontend in IRGen
+      // on Xcode 26.1.1 (SyncCallEmission isolated-any thunk).
+      selection: Binding(get: { allPhotosSelection }, set: { receiveAllPhotos($0) }),
       maxSelectionCount: AttachmentPickerButton.maxPhotoSelection,
       selectionBehavior: .ordered,
       matching: store.supportsFileUploads ? .any(of: [.images, .videos]) : .images,
