@@ -24,11 +24,11 @@ let swift6Main = Settings.swift(.v6, defaultIsolation: .mainActor)
   /// (pointfreeco/swift-composable-architecture#3768: its isolated-conformance
   /// inference makes the TCA macros' synthesized conformances MainActor-isolated
   /// even for nonisolated types). Mirror the group minus that feature.
-  /// InternalImportsByDefault is also dropped: the codebase relies on
-  /// transitive symbol re-exports that Swift 6.2.1's checker rejects.
+  /// InternalImportsByDefault and MemberImportVisibility are also dropped:
+  /// the codebase relies on transitive symbol re-exports that Swift 6.2.1's
+  /// checker rejects ("missing import of defining module").
   <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
   <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
-  <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
   <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
 let nonTestableDebug = Settings.set("ENABLE_TESTABILITY", false, in: .debug)
 
@@ -192,11 +192,11 @@ var openCode = AppTarget(
         <> versioning
         <> .swift(.v6, defaultIsolation: .mainActor, opaqueTypeErasure: true)
         // Mirror the approachable-concurrency group minus InferIsolatedConformances
-        // (pointfreeco/swift-composable-architecture#3768) and InternalImportsByDefault
-        // (the codebase relies on transitive re-exports), same as swift6Main.
+        // (pointfreeco/swift-composable-architecture#3768), InternalImportsByDefault
+        // and MemberImportVisibility (the codebase relies on transitive re-exports),
+        // same as swift6Main.
         <> Settings.set("SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY", true)
         <> Settings.set("SWIFT_UPCOMING_FEATURE_IMMUTABLE_WEAK_CAPTURES", true)
-        <> Settings.set("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY", true)
         <> Settings.set("SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT", true)
         <> .appIcon("AppIcon")
         <> .bridgingHeader("OpenCode/OpenCode-Bridging-Header.h")
