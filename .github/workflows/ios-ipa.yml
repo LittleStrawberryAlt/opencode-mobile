@@ -75,7 +75,7 @@ jobs:
           mkdir -p build/Payload
           cp -R build/OpenCode.xcarchive/Products/Applications/OpenCode.app build/Payload/
           cd build && zip -qry OpenCode-unsigned.ipa Payload && cd ..
-          ls -lh OpenCode-unsigned.ipa
+          ls -lh build/OpenCode-unsigned.ipa
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
