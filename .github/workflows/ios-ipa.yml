@@ -77,6 +77,21 @@ jobs:
           cd build && zip -qry OpenCode-unsigned.ipa Payload && cd ..
           ls -lh build/OpenCode-unsigned.ipa
 
+      - name: Package the dSYMs
+        working-directory: ios
+        run: |
+          mkdir -p build/dSYMs
+          cp -R build/OpenCode.xcarchive/dSYMs/* build/dSYMs/ 2>/dev/null || true
+          cp -R build/OpenCode.xcarchive/Products/Applications/OpenCode.app.dSYM build/dSYMs/ 2>/dev/null || true
+          cd build && zip -qry OpenCode-dSYMs.zip dSYMs && cd ..
+          ls -lh build/OpenCode-dSYMs.zip
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: OpenCode-dSYMs
+          path: ios/build/OpenCode-dSYMs.zip
+          retention-days: 14
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OpenCode-unsigned-ipa
