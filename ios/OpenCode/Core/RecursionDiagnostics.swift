@@ -7,7 +7,9 @@ enum RecursionDiagnostics {
   nonisolated(unsafe) private static var depth = 0
   nonisolated(unsafe) private static var recent: [String] = []
   nonisolated(unsafe) private static var reported = false
-  static let limit = 40
+  /// The main thread's 1 MB stack overflows after ~3 reduce periods here (each
+  /// has huge Swift frames), so the report must fire at depth 4, not 40.
+  static let limit = 4
 
   /// Counts one reducer entry; false means the recursion budget is spent and
   /// the caller must return a no-op.
