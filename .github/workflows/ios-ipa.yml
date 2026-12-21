@@ -109,40 +109,39 @@ jobs:
         run: |
           APP=build/OpenCode.xcarchive/Products/Applications/OpenCode.app
           VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
-          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
           SIZE=$(stat -f %z build/OpenCode-unsigned.ipa)
           SHORT=$(printf %s "$SHA" | cut -c1-7)
           cp "$APP/AppIcon76x76@2x~ipad.png" build/OpenCode-icon.png
-          python3 - "$VERSION" "$BUILD-$SHORT" "$SIZE" <<'EOF'
+          python3 - "$VERSION-$SHORT" "$SIZE" <<'EOF'
           import datetime, json, sys
-          version, build, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          version, size = sys.argv[1], int(sys.argv[2])
           base = "https://github.com/LittleStrawberryAlt/opencode-mobile/releases/download/ios/dev-latest"
+          ipa = base + "/OpenCode-unsigned.ipa"
+          icon = base + "/OpenCode-icon.png"
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           app = {
               "name": "OpenCode",
               "bundleIdentifier": "ai.opencode.mobilecode",
               "developerName": "LittleStrawberryAlt",
+              "iconURL": icon,
+              "localizedDescription": "The OpenCode mobile app, built from dev on every push. Unsigned: the installer signs it.",
               "subtitle": "OpenCode for iOS, ported to iOS 18",
-              "localizedDescription": "The OpenCode mobile app, built from dev on every push. Unsigned: AltStore signs it on install.",
-              "iconURL": base + "/OpenCode-icon.png",
-              "tintColor": "#0A84FF",
-              "category": "developer-tools",
-              "versions": [{
-                  "version": version,
-                  "buildVersion": build,
-                  "date": datetime.date.today().isoformat(),
-                  "downloadURL": base + "/OpenCode-unsigned.ipa",
-                  "size": size,
-                  "minOSVersion": "18.0",
-              }],
+              "tintColor": "0A84FF",
+              "versions": [
+                  {"version": version, "date": now, "size": size, "downloadURL": ipa}
+              ],
+              "appPermissions": {},
+              "screenshotURLs": [],
+              "version": version,
+              "versionDate": now,
+              "size": size,
+              "downloadURL": ipa,
           }
           source = {
               "name": "OpenCode Dev",
-              "subtitle": "iOS 18+ builds from dev",
-              "description": "Unsigned OpenCode iOS builds, published on every push to dev.",
-              "iconURL": base + "/OpenCode-icon.png",
-              "tintColor": "#0A84FF",
+              "identifier": "littleStrawberryAlt.opencode-mobile-dev",
+              "iconURL": icon,
               "website": "https://github.com/LittleStrawberryAlt/opencode-mobile",
-              "featuredApps": ["ai.opencode.mobilecode"],
               "apps": [app],
           }
           json.dump(source, open("build/source.json", "w"), indent=2)
