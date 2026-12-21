@@ -2,7 +2,9 @@
 # code signing disabled (install it via AltStore/Sideloadly, or sign the archive later). The
 # project is materialized by ios/scripts/ensure-project.sh, which runs the vendored keel generator
 # from Vendor/Keel to produce the gitignored OpenCode.xcodeproj — no global installs needed.
-# Nothing here holds a secret or an OIDC token.
+# On dev, the IPA, its icon and an AltStore source.json are published to the rolling
+# ios/dev-latest pre-release (add the source.json asset URL in AltStore once); the only
+# credential is the workflow's own GITHUB_TOKEN.
 name: iOS IPA
 
 on:
@@ -15,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   ipa:
@@ -97,3 +99,55 @@ jobs:
           name: OpenCode-unsigned-ipa
           path: ios/build/OpenCode-unsigned.ipa
           retention-days: 14
+
+      - name: Publish the AltStore source
+        if: github.ref_name == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        working-directory: ios
+        run: |
+          APP=build/OpenCode.xcarchive/Products/Applications/OpenCode.app
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          SIZE=$(stat -f %z build/OpenCode-unsigned.ipa)
+          SHORT=$(printf %s "$SHA" | cut -c1-7)
+          cp "$APP/AppIcon76x76@2x~ipad.png" build/OpenCode-icon.png
+          python3 - "$VERSION" "$BUILD-$SHORT" "$SIZE" <<'EOF'
+          import datetime, json, sys
+          version, build, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          base = "https://github.com/LittleStrawberryAlt/opencode-mobile/releases/download/ios/dev-latest"
+          app = {
+              "name": "OpenCode",
+              "bundleIdentifier": "ai.opencode.mobilecode",
+              "developerName": "LittleStrawberryAlt",
+              "subtitle": "OpenCode for iOS, ported to iOS 18",
+              "localizedDescription": "The OpenCode mobile app, built from dev on every push. Unsigned: AltStore signs it on install.",
+              "iconURL": base + "/OpenCode-icon.png",
+              "tintColor": "#0A84FF",
+              "category": "developer-tools",
+              "versions": [{
+                  "version": version,
+                  "buildVersion": build,
+                  "date": datetime.date.today().isoformat(),
+                  "downloadURL": base + "/OpenCode-unsigned.ipa",
+                  "size": size,
+                  "minOSVersion": "18.0",
+              }],
+          }
+          source = {
+              "name": "OpenCode Dev",
+              "subtitle": "iOS 18+ builds from dev",
+              "description": "Unsigned OpenCode iOS builds, published on every push to dev.",
+              "iconURL": base + "/OpenCode-icon.png",
+              "tintColor": "#0A84FF",
+              "website": "https://github.com/LittleStrawberryAlt/opencode-mobile",
+              "featuredApps": ["ai.opencode.mobilecode"],
+              "apps": [app],
+          }
+          json.dump(source, open("build/source.json", "w"), indent=2)
+          EOF
+          gh release view ios/dev-latest >/dev/null 2>&1 || \
+            gh release create ios/dev-latest --prerelease --title "iOS dev builds" \
+              --notes "Rolling unsigned IPA and AltStore source. Add the source.json asset URL in AltStore once."
+          gh release upload ios/dev-latest build/OpenCode-unsigned.ipa build/source.json build/OpenCode-icon.png --clobber
