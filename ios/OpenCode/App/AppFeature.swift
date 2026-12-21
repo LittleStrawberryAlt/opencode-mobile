@@ -477,6 +477,9 @@ struct AppFeature {
 
   var body: some Reducer<State, Action> {
     Reduce { state, action in
+      if bodyCache.reduce == nil {
+        RecursionDiagnostics.pendingAction = String(describing: action)
+      }
       let reduce = bodyCache.reduce ?? bodyCache.install { builtBody }
       return reduce(&state, action)
     }
