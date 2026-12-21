@@ -60,15 +60,6 @@ final class ReducerBodyCache<State, Action, Children>: @unchecked Sendable {
   @inline(never)
   func install(_ build: () -> some Reducer<State, Action>) -> (inout State, Action) -> Effect<Action> {
     buildCount += 1
-    // Re-entry while an outer build is unfinished recurses until the stack
-    // overflows. Cap it and report where instead (temporary diagnostic).
-    if buildCount > 6 {
-      Task { @MainActor in
-        RecursionDiagnostics.reportRecursiveBuild("cache \(String(describing: Children.self)) buildCount=\(buildCount)")
-      }
-      let noop: (inout State, Action) -> Effect<Action> = { _, _ in .none }
-      return noop
-    }
     let built = build()
     let reduce: (inout State, Action) -> Effect<Action> = { state, action in
       built._reduce(into: &state, action: action)
