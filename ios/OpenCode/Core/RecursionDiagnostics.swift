@@ -1,24 +1,27 @@
 import UIKit
 
-/// Temporary diagnostic for the send-path stack overflow: a global depth
-/// counter turns unbounded reduce recursion into an on-screen report naming
-/// the recent actions. Remove once the recursion is fixed.
+/// Temporary diagnostic for the send-path stack overflow: a ring of recent
+/// reducer entries turns the loop into an on-screen report. The loop re-enters
+/// the same action nested, so three identical nested entries is the signal;
+/// depth alone false-fires on legitimate `.send` chains. Remove once fixed.
 enum RecursionDiagnostics {
   nonisolated(unsafe) private static var depth = 0
   nonisolated(unsafe) private static var recent: [String] = []
   nonisolated(unsafe) private static var reported = false
-  /// The main thread's 1 MB stack overflows after ~3 reduce periods here (each
-  /// has huge Swift frames), so the report must fire at depth 4, not 40.
-  static let limit = 4
+  static let hardLimit = 120
 
-  /// Counts one reducer entry; false means the recursion budget is spent and
-  /// the caller must return a no-op.
+  /// Counts one reducer entry; false means the caller should return a no-op.
   static func enter(_ label: String) -> Bool {
     depth += 1
     recent.append(label)
-    if recent.count > 48 { recent.removeFirst(recent.count - 48) }
-    if depth >= limit {
-      report("reduce recursion at depth \(depth)")
+    if recent.count > 64 { recent.removeFirst(recent.count - 64) }
+    if depth >= hardLimit {
+      report("reduce depth \(depth)")
+      return false
+    }
+    let tail = recent.suffix(3)
+    if tail.count == 3, tail[0] == tail[1], tail[1] == tail[2] {
+      report("same action nested 3×: \(label)")
       return false
     }
     return true
