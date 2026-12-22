@@ -477,7 +477,7 @@ struct AppFeature {
 
   var body: some Reducer<State, Action> {
     Reduce { state, action in
-      guard RecursionDiagnostics.enter("AppFeature.body \(String(describing: action).prefix(90))") else {
+      guard RecursionDiagnostics.enter(String(describing: action).prefix(90).description) else {
         return .none
       }
       defer { RecursionDiagnostics.exit() }

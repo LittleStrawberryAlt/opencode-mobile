@@ -11,6 +11,8 @@ enum RecursionDiagnostics {
   static let hardLimit = 120
 
   /// Counts one reducer entry; false means the caller should return a no-op.
+  /// `label` is the action description only: the loop re-enters the same
+  /// action from different reducers, so the site must not be part of the key.
   static func enter(_ label: String) -> Bool {
     depth += 1
     recent.append(label)
