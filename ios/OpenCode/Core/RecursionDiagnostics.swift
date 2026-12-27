@@ -1,9 +1,12 @@
 import UIKit
 
 /// Temporary diagnostic for the send-path stack overflow: a ring of recent
-/// reducer entries turns the loop into an on-screen report. The loop re-enters
-/// the same action nested, so three identical nested entries is the signal;
-/// depth alone false-fires on legitimate `.send` chains. Remove once fixed.
+/// reducer entries turns the loop into an on-screen report. Every nested
+/// `store.send` enters both guarded reducers with the same action, so a loop
+/// lap shows its action twice; a repeat count inside a short window is the
+/// signal, because three consecutive identical labels never occur when two
+/// actions alternate. Depth alone false-fires on legitimate `.send` chains.
+/// Remove once fixed.
 enum RecursionDiagnostics {
   nonisolated(unsafe) private static var depth = 0
   nonisolated(unsafe) private static var recent: [String] = []
@@ -17,13 +20,18 @@ enum RecursionDiagnostics {
     depth += 1
     recent.append(label)
     if recent.count > 64 { recent.removeFirst(recent.count - 64) }
+    // A rejected entry returns without `exit()`, so give back its count.
     if depth >= hardLimit {
       report("reduce depth \(depth)")
+      depth -= 1
       return false
     }
-    let tail = recent.suffix(3)
-    if tail.count == 3, tail[0] == tail[1], tail[1] == tail[2] {
-      report("same action nested 3×: \(label)")
+    // Both guarded reducers log the same label for one nested send, so a
+    // loop lap counts twice. Three visits inside the last eight entries is a
+    // loop even when another action is interleaved with it.
+    if recent.suffix(8).count(where: { $0 == label }) >= 3 {
+      report("action repeated within 8 entries: \(label)")
+      depth -= 1
       return false
     }
     return true
