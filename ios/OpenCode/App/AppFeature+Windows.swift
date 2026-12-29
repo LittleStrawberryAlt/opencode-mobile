@@ -66,10 +66,10 @@ struct WindowAppFeature<Base: Reducer>: Reducer where Base.State == AppFeature.S
   // a root wrapper, never called directly.
   @available(*, deprecated, message: "The store runs it; never call it directly")
   func reduce(into state: inout State, action: Action) -> Effect<Action> {
-    guard RecursionDiagnostics.enter(String(describing: action).prefix(90).description) else {
+    guard RecursionDiagnostics.enterRoot(String(describing: action)) else {
       return .none
     }
-    defer { RecursionDiagnostics.exit() }
+    defer { RecursionDiagnostics.exitRoot() }
     if action.isAppWide, !SceneWindows.ownsAppWideWork(window) { return .none }
     guard SceneWindows.isSupported else { return base.reduce(into: &state, action: action) }
     let hadCall = state.hasLiveCall
